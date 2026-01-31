@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Viewer - 人生の時間可視化</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-dark: #0a0a0a;
+            --bg-card: #1a1a1a;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --accent: #00ff88;
+            --border: #333333;
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem;
+            background: linear-gradient(135deg, var(--accent), #00ccff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            letter-spacing: 3px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--bg-card);
+            border-radius: 15px;
+            border: 1px solid var(--border);
+            animation: fadeIn 1s ease-out 0.2s both;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent);
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, var(--accent), #00ccff);
+            border: none;
+            border-radius: 8px;
+            color: var(--bg-dark);
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0, 255, 136, 0.5);
+        }
+
+        .grid-container {
+            background: var(--bg-card);
+            padding: 40px;
+            border-radius: 15px;
+            border: 1px solid var(--border);
+            animation: fadeIn 1s ease-out 0.4s both;
+        }
+
+        .grid-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .grid-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .legend-box {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(8px, 1fr));
+            gap: 3px;
+            margin-top: 20px;
+            max-height: 60vh;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            cursor: pointer;
+            animation: scaleIn 0.5s ease-out both;
+            min-width: 8px;
+            min-height: 8px;
+        }
+
+        .cell:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 20px currentColor;
+            z-index: 10;
+        }
+
+        .cell.past {
+            opacity: 0.3;
+            background: #222;
+        }
+
+        .cell.current {
+            box-shadow: 0 0 20px var(--accent);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .cell.age-20s { background: #ff8c42; }
+        .cell.age-30s { background: #ffd166; }
+        .cell.age-40s { background: #06ffa5; }
+        .cell.age-50s { background: #4d9de0; }
+        .cell.age-60s { background: #7ae7f0; }
+        .cell.age-70s, .cell.inactive { background: #666666; }
+
+        /* モーダル */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .modal.active {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 50px rgba(0, 255, 136, 0.3);
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .modal-title {
+            font-size: 2rem;
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 2rem;
+            cursor: pointer;
+            line-height: 1;
+            transition: color 0.3s ease;
+        }
+
+        .close-btn:hover {
+            color: var(--accent);
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 12px;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        /* アニメーション */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 20px var(--accent);
+            }
+            50% {
+                box-shadow: 0 0 40px var(--accent);
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .controls {
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .modal-content {
+                padding: 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>LIFE VIEWER</h1>
+            <p class="subtitle">時間を可視化し、今を生きる</p>
+        </header>
+
+        <div class="controls">
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">残り時間</span>
+                    <span class="stat-value" id="remainingUnits">---</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">経過時間</span>
+                    <span class="stat-value" id="passedUnits">---</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">現在の年齢</span>
+                    <span class="stat-value" id="currentAge">---</span>
+                </div>
+            </div>
+            <button class="btn" onclick="openSettings()">⚙ 設定</button>
+        </div>
+
+        <div class="grid-container">
+            <div class="grid-header">
+                <h2 class="grid-title">あなたの人生カレンダー</h2>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #ff8c42;"></div>
+                        <span>20代</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #ffd166;"></div>
+                        <span>30代</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #06ffa5;"></div>
+                        <span>40代</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #4d9de0;"></div>
+                        <span>50代</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #7ae7f0;"></div>
+                        <span>60代</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box" style="background: #666666;"></div>
+                        <span>70代以降/動けない期間</span>
+                    </div>
+                </div>
+            </div>
+            <div class="grid" id="lifeGrid"></div>
+        </div>
+    </div>
+
+    <!-- 設定モーダル -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">設定</h2>
+                <button class="close-btn" onclick="closeSettings()">&times;</button>
+            </div>
+            
+            <form id="settingsForm" onsubmit="saveSettings(event)">
+                <div class="form-group">
+                    <label class="form-label">生年月日</label>
+                    <input type="date" class="form-input" id="birthDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">現在の年齢</label>
+                    <input type="number" class="form-input" id="currentAgeInput" min="0" max="120" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">死ぬ年齢予想</label>
+                    <input type="number" class="form-input" id="deathAge" value="85" min="1" max="120" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">元気に動ける年齢予想</label>
+                    <input type="number" class="form-input" id="activeAge" value="60" min="1" max="120" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">1マスの単位</label>
+                    <select class="form-select" id="unitType">
+                        <option value="year">1年</option>
+                        <option value="month" selected>1ヶ月</option>
+                        <option value="week">1週間</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary">保存</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // デフォルト設定
+        let settings = {
+            birthDate: '',
+            currentAge: 30,
+            deathAge: 85,
+            activeAge: 60,
+            unitType: 'month'
+        };
+
+        // ローカルストレージから設定を読み込み
+        function loadSettings() {
+            const saved = localStorage.getItem('lifeViewerSettings');
+            if (saved) {
+                settings = JSON.parse(saved);
+                updateFormValues();
+            }
+            requestNotificationPermission();
+            scheduleMonthlyNotification();
+        }
+
+        // フォームに値を設定
+        function updateFormValues() {
+            document.getElementById('birthDate').value = settings.birthDate;
+            document.getElementById('currentAgeInput').value = settings.currentAge;
+            document.getElementById('deathAge').value = settings.deathAge;
+            document.getElementById('activeAge').value = settings.activeAge;
+            document.getElementById('unitType').value = settings.unitType;
+        }
+
+        // 設定を保存
+        function saveSettings(event) {
+            event.preventDefault();
+            
+            settings.birthDate = document.getElementById('birthDate').value;
+            settings.currentAge = parseInt(document.getElementById('currentAgeInput').value);
+            settings.deathAge = parseInt(document.getElementById('deathAge').value);
+            settings.activeAge = parseInt(document.getElementById('activeAge').value);
+            settings.unitType = document.getElementById('unitType').value;
+
+            localStorage.setItem('lifeViewerSettings', JSON.stringify(settings));
+            
+            closeSettings();
+            renderGrid();
+        }
+
+        // グリッドを描画
+        function renderGrid() {
+            const grid = document.getElementById('lifeGrid');
+            grid.innerHTML = '';
+
+            const { currentAge, deathAge, activeAge, unitType, birthDate } = settings;
+            
+            let totalUnits, currentUnit;
+            
+            // 単位に応じた計算
+            if (unitType === 'year') {
+                totalUnits = deathAge;
+                currentUnit = currentAge;
+            } else if (unitType === 'month') {
+                totalUnits = deathAge * 12;
+                currentUnit = currentAge * 12;
+                if (birthDate) {
+                    const birth = new Date(birthDate);
+                    const now = new Date();
+                    currentUnit = (now.getFullYear() - birth.getFullYear()) * 12 + 
+                                  (now.getMonth() - birth.getMonth());
+                }
+            } else { // week
+                totalUnits = deathAge * 52;
+                currentUnit = currentAge * 52;
+                if (birthDate) {
+                    const birth = new Date(birthDate);
+                    const now = new Date();
+                    const diffTime = Math.abs(now - birth);
+                    currentUnit = Math.floor(diffTime / (1000 * 60 * 60 * 24 * 7));
+                }
+            }
+
+            // 統計情報を更新
+            document.getElementById('remainingUnits').textContent = 
+                (totalUnits - currentUnit) + (unitType === 'year' ? '年' : unitType === 'month' ? 'ヶ月' : '週');
+            document.getElementById('passedUnits').textContent = 
+                currentUnit + (unitType === 'year' ? '年' : unitType === 'month' ? 'ヶ月' : '週');
+            document.getElementById('currentAge').textContent = currentAge + '歳';
+
+            // グリッドの列数を動的に計算
+            const gridContainer = document.querySelector('.grid-container');
+            const containerWidth = gridContainer.clientWidth - 80; // パディング考慮
+            const containerHeight = window.innerHeight * 0.6; // 画面の60%
+            
+            // 理想的なセルサイズを計算（最小8px、最大20px）
+            let columns = Math.floor(Math.sqrt(totalUnits * containerWidth / containerHeight));
+            columns = Math.max(30, Math.min(100, columns)); // 30-100列の範囲
+            
+            const cellSize = Math.floor(containerWidth / columns);
+            const finalCellSize = Math.max(8, Math.min(20, cellSize));
+            
+            grid.style.gridTemplateColumns = `repeat(auto-fill, ${finalCellSize}px)`;
+            grid.style.gap = `${Math.max(2, finalCellSize / 4)}px`;
+
+            // セルを生成
+            for (let i = 0; i < totalUnits; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.style.width = `${finalCellSize}px`;
+                cell.style.height = `${finalCellSize}px`;
+                
+                // 年齢を計算
+                let ageAtUnit;
+                if (unitType === 'year') {
+                    ageAtUnit = i;
+                } else if (unitType === 'month') {
+                    ageAtUnit = Math.floor(i / 12);
+                } else { // week
+                    ageAtUnit = Math.floor(i / 52);
+                }
+
+                // 色を決定
+                if (ageAtUnit >= activeAge) {
+                    cell.classList.add('inactive');
+                } else if (ageAtUnit >= 70) {
+                    cell.classList.add('age-70s');
+                } else if (ageAtUnit >= 60) {
+                    cell.classList.add('age-60s');
+                } else if (ageAtUnit >= 50) {
+                    cell.classList.add('age-50s');
+                } else if (ageAtUnit >= 40) {
+                    cell.classList.add('age-40s');
+                } else if (ageAtUnit >= 30) {
+                    cell.classList.add('age-30s');
+                } else if (ageAtUnit >= 20) {
+                    cell.classList.add('age-20s');
+                }
+
+                // 過去か現在か未来か
+                if (i < currentUnit) {
+                    cell.classList.add('past');
+                } else if (i === currentUnit) {
+                    cell.classList.add('current');
+                }
+
+                // アニメーション遅延を短縮
+                cell.style.animationDelay = `${i * 0.001}s`;
+
+                // ツールチップ
+                let tooltip = '';
+                if (unitType === 'year') {
+                    tooltip = `${ageAtUnit}歳`;
+                } else if (unitType === 'month') {
+                    tooltip = `${ageAtUnit}歳${i % 12}ヶ月`;
+                } else {
+                    tooltip = `${ageAtUnit}歳 第${i % 52 + 1}週`;
+                }
+                cell.title = tooltip;
+
+                grid.appendChild(cell);
+            }
+        }
+
+        // モーダル操作
+        function openSettings() {
+            document.getElementById('settingsModal').classList.add('active');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('active');
+        }
+
+        // 通知許可をリクエスト
+        function requestNotificationPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+        }
+
+        // 月末通知をスケジュール
+        function scheduleMonthlyNotification() {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const now = new Date();
+                const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+                const timeUntilNextMonth = nextMonth - now;
+
+                setTimeout(() => {
+                    new Notification('Life Viewer', {
+                        body: 'また1ヶ月が過ぎました。今月はどんな月でしたか?',
+                        icon: '🕐',
+                        requireInteraction: true
+                    });
+                    // 次の月もスケジュール
+                    scheduleMonthlyNotification();
+                }, timeUntilNextMonth);
+            }
+        }
+
+        // 定期的に現在位置を更新（1日1回）
+        setInterval(() => {
+            if (settings.birthDate) {
+                renderGrid();
+            }
+        }, 1000 * 60 * 60 * 24);
+
+        // ウィンドウリサイズ時に再描画
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                renderGrid();
+            }, 200);
+        });
+
+        // 初期化
+        window.addEventListener('load', () => {
+            loadSettings();
+            renderGrid();
+        });
+
+        // モーダル外クリックで閉じる
+        document.getElementById('settingsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'settingsModal') {
+                closeSettings();
+            }
+        });
+    </script>
+</body>
+</html>
